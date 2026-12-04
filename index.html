@@ -114,8 +114,9 @@ body.sub .page{max-width:520px;padding:10px}
 .sub-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:700;margin-bottom:8px}
 .p-center{text-align:center;padding:30px 12px}
 .p-big{font-size:56px;font-weight:900;color:var(--accent);line-height:1.1}
-.p-timer{font-size:28px;font-weight:900;font-variant-numeric:tabular-nums;text-align:center;margin:4px 0 6px}
-.p-timer.warn,.p-timer.zero{color:var(--danger)}
+/* 残り時間：入力欄のすぐ上に置く（キーボードを出しても入力欄と一緒に見える） */
+.p-timer{font-size:24px;font-weight:900;font-variant-numeric:tabular-nums;text-align:center;margin:6px 0;background:#26344c;border-radius:10px;padding:4px 0}
+.p-timer.warn,.p-timer.zero{color:#fff;background:var(--danger)}
 .p-qno{text-align:center;font-weight:900;font-size:18px;color:var(--muted)}
 .p-qno b{font-size:30px;color:var(--accent)}
 .p-qtext{background:var(--panel);border-radius:12px;padding:14px;font-size:21px;font-weight:800;line-height:1.5;margin:8px 0;white-space:pre-wrap;word-break:break-word}
@@ -913,10 +914,10 @@ function renderSub(){
       html=`<div class="p-center"><h2>🏁 全問終了！</h2><p style="font-size:18px">おつかれさまでした。<br>ホストの画面を見てください</p></div>`;
     } else {
       const c=s.cur;
-      html=`<div class="p-timer" id="sub-timer"></div>
-        <div class="p-qno">ジャンル「${esc(s.genre)}」<br><b>${c.i+1}</b> / ${s.n}問目${s.practice?'（例題）':''}</div>
+      html=`<div class="p-qno">ジャンル「${esc(s.genre)}」<br><b>${c.i+1}</b> / ${s.n}問目${s.practice?'（例題）':''}</div>
         ${c.text?`<div class="p-qtext">${esc(c.text)}</div>`:''}
         ${c.imgs&&c.imgs.length?`<div class="q-imgs">${c.imgs.map(u=>`<img src="${u}">`).join('')}</div>`:''}
+        <div class="p-timer" id="sub-timer"></div>
         <div id="ans-area"><input type="text" id="ans-input" placeholder="答えを入力" autocomplete="off" autocapitalize="off" enterkeyhint="send" style="font-size:20px;padding:12px">
         <div class="sub-btns"><button class="primary send" data-sact="answer">送信</button><button class="ghost pass" data-sact="pass">パス ▶</button></div></div>
         <div class="judge ${subJudge&&!subJudge.ok?'ng':''}" id="judge">${subJudge&&!subJudge.ok?`✕「${esc(subJudge.text)}」は不正解… もう一度！`:''}</div>
