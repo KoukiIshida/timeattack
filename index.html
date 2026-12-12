@@ -68,7 +68,7 @@ h1,h2,h3{margin:0 0 12px}
 .ans-table .ans{width:34%;}
 .ans-pill{display:inline-block;background:#fff;color:#c92a2a;border-radius:8px;padding:3px 12px;font-weight:900}
 .ans-table .supp{font-size:14px;color:var(--muted);margin-top:4px;white-space:pre-wrap}
-.ans-table img{max-height:56px;border-radius:4px;margin:2px 4px 0 0;cursor:zoom-in}
+.ans-table img{max-height:110px;max-width:220px;border-radius:4px;margin:2px 4px 0 0;cursor:zoom-in}
 
 /* 順位 */
 table{width:100%;border-collapse:collapse;font-size:16px}
@@ -121,7 +121,7 @@ body.sub .page{max-width:520px;padding:10px}
 .p-qno b{font-size:30px;color:var(--accent)}
 .p-qtext{background:var(--panel);border-radius:12px;padding:14px;font-size:21px;font-weight:800;line-height:1.5;margin:8px 0;white-space:pre-wrap;word-break:break-word}
 .q-imgs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:6px 0}
-.q-imgs img{max-height:30vh;border-radius:8px;cursor:zoom-in}
+.q-imgs img{max-height:42vh;max-width:100%;border-radius:8px;cursor:zoom-in;background:#fff}
 .sub-btns{display:flex;gap:8px;margin-top:10px}
 .sub-btns button{padding:14px;font-size:18px}
 .sub-btns .send{flex:2}
@@ -979,7 +979,7 @@ async function initAdmin(){
         <button class="small" data-act="csv-export">⬇ 今の問題をCSVで書き出し</button>
         <button class="small blue" data-act="csv-import">⬆ CSVを読み込む</button>
         <input type="file" id="csv-file" accept=".csv,text/csv" style="display:none">
-        <span class="muted" style="font-size:12px;width:100%">列：ジャンル／問題文／正解（「,」区切りで複数可）／正解表記（任意）／補足（任意）。1行＝1問、1行目は見出し。同じジャンル名の行がそのジャンルの問題になります（上から順に1問目〜12問目）。Excelで「CSV」保存したものも読めます。画像はCSVの対象外です。</span>
+        <span class="muted" style="font-size:12px;width:100%">列：ジャンル／問題文／正解（「,」区切りで複数可）／正解表記（任意）／補足（任意）。1行＝1問、1行目は見出し。同じジャンル名の行がそのジャンルの問題になります（上から順に1問目〜12問目）。Excelで「CSV」保存したものも読めます。画像はCSVの対象外です（画像だけの問題は問題文を空にして取り込み、あとでジャンルの「🖼 画像をまとめて登録」で入れてください）。</span>
       </div>
       <div id="g-list"></div>
       <button data-act="g-add">＋ ジャンルを追加</button></div>
@@ -1058,16 +1058,16 @@ async function onCsvFile(e){
   rows.forEach((r,i)=>{
     const name=(r[0]||'').trim();
     const q=Object.assign(newQ(), { text:(r[1]||'').trim(), answers:(r[2]||'').trim(), answerLabel:(r[3]||'').trim(), supp:(r[4]||'').trim() });
-    if(!name || !q.text || !answerList(q).length){ skipped.push(`${i+2}行目`); return; }
+    if(!name || !answerList(q).length){ skipped.push(`${i+2}行目`); return; }   // 問題文は空でもOK（あとで画像を入れる問題）
     if(!map.has(name)) map.set(name, []);
     map.get(name).push(q);
   });
-  if(!map.size){ alert('登録できる行がありませんでした。\nジャンル・問題文・正解が入っているか確認してください。'); return; }
+  if(!map.size){ alert('登録できる行がありませんでした。\nジャンルと正解が入っているか確認してください。'); return; }
   const newGs=[...map].map(([name,qs])=>Object.assign(newGenre(), {name, questions:qs}));
   const odd=newGs.filter(g=>g.questions.length!==Q_PER_GENRE).map(g=>`「${g.name}」${g.questions.length}問`);
   const msg=`${newGs.length}ジャンル（${newGs.reduce((a,g)=>a+g.questions.length,0)}問）を読み込みました。`
     + (odd.length?`\n\n※12問ではないジャンル：${odd.join('、')}`:'')
-    + (skipped.length?`\n\n※ジャンル・問題文・正解のどれかが空のため飛ばした行：${skipped.join('、')}`:'');
+    + (skipped.length?`\n\n※ジャンルか正解が空のため飛ばした行：${skipped.join('、')}`:'');
   const apply=mode=>{
     if(mode==='replace') appData.genres=newGs;
     else {
@@ -1087,14 +1087,14 @@ function gHeadTitle(g,i){ return `${genreName(g)}　（出題できる問題 ${v
 function qRowHtml(q,qi){
   return `<div class="q-row" data-qi="${qi}"><div class="qn">${qi+1}</div><div>
     <div class="qf">
-      <textarea data-qf="text" rows="2" placeholder="問題文">${esc(q.text)}</textarea>
+      <textarea data-qf="text" rows="2" placeholder="問題文（画像だけの問題なら空でOK）">${esc(q.text)}</textarea>
       <input type="text" data-qf="answers" value="${esc(q.answers)}" placeholder="正解（,区切りで複数可）">
       <input type="text" data-qf="answerLabel" value="${esc(q.answerLabel)}" placeholder="正解表記（任意）">
     </div>
     <div class="qf2">
       <input type="text" data-qf="supp" value="${esc(q.supp)}" placeholder="補足（正解発表で表示・任意）">
       ${q.imgs.map((u,ii)=>`<span class="img-chip"><img class="thumb" src="${u}" style="max-height:44px"><button type="button" data-qact="img-del" data-ii="${ii}">✕</button></span>`).join('')}
-      <label class="small" style="cursor:pointer;font-size:13px;background:#3a4a66;border-radius:8px;padding:5px 10px">🖼 画像を追加<input type="file" accept="image/*" multiple data-qf="img" style="display:none"></label>
+      <label class="small" style="cursor:pointer;font-size:13px;font-weight:800;background:var(--blue);border-radius:8px;padding:5px 10px">🖼 この問題に画像を追加<input type="file" accept="image/*" multiple data-qf="img" style="display:none"></label>
       <button type="button" class="small ghost" data-qact="q-up" ${qi===0?'disabled':''}>▲</button>
       <button type="button" class="small ghost" data-qact="q-down">▼</button>
       <button type="button" class="small ghost" data-qact="q-del">🗑</button>
@@ -1116,6 +1116,10 @@ function renderGenres(){
       <div class="g-body ${openG.has(g.id)?'open':''}">
         <label class="fl">ジャンル名</label>
         <input type="text" data-gf="name" value="${esc(g.name)}" placeholder="例：日本の都道府県">
+        <div class="row" style="margin-top:10px;background:#0b111c;border-radius:10px;padding:8px 10px">
+          <label style="cursor:pointer;font-size:14px;font-weight:800;background:var(--blue);border-radius:8px;padding:7px 12px">🖼 画像をまとめて登録<input type="file" accept="image/*" multiple data-gf="bulkimg" style="display:none"></label>
+          <span class="muted" style="font-size:12px;flex:1;min-width:200px">複数の画像を選ぶと、ファイル名の順（例：01.png, 02.png…）に1問目から1枚ずつ入ります。画像だけの問題は問題文を空にしたままでOKです（正解は入れてください）。</span>
+        </div>
         <div class="muted" style="font-size:13px;margin:8px 0">正解は「,」区切りで複数登録できます。ひらがな/カタカナ・全角/半角・大文字/小文字・空白や記号の違いは同じとみなして採点します。</div>
         <div class="q-rows">${g.questions.map((q,qi)=>qRowHtml(q,qi)).join('')}</div>
         <div class="row" style="margin-top:10px"><button class="small" data-gact="q-add">＋ 問題を追加</button><span class="spacer"></span><button class="small danger" data-gact="del">このジャンルを削除</button></div>
@@ -1151,6 +1155,22 @@ async function onGChange(e){
   const t=e.target; if(!t.closest('.g-block')) return;
   const {g,q}=qOf(t);
   if(t.type==='checkbox' && t.dataset.gf){ g[t.dataset.gf]=t.checked; renderConfirm(); }
+  else if(t.dataset.gf==='bulkimg'){
+    const files=[...t.files].sort((a,b)=>a.name.localeCompare(b.name,'ja',{numeric:true})); t.value='';
+    if(!files.length) return;
+    const has=files.some((f,i)=>g.questions[i] && g.questions[i].imgs.length);
+    if(has && !confirm(`1〜${files.length}問目にすでに画像が入っている問題があります。\nその画像を置き換えますか？`)) return;
+    const ov=document.getElementById('save-overlay'), bar=document.getElementById('save-bar'), pct=document.getElementById('save-pct');
+    document.getElementById('save-msg').textContent='画像を読み込み中…'; ov.classList.add('active');
+    for(let i=0;i<files.length;i++){
+      while(g.questions.length<=i) g.questions.push(newQ());
+      try{ g.questions[i].imgs=[await compressImageFile(files[i])]; }catch(err){ alert('画像を読み込めませんでした：'+files[i].name); }
+      const p=100*(i+1)/files.length; bar.style.width=p+'%'; pct.textContent=Math.round(p)+'%';
+    }
+    ov.classList.remove('active');
+    openG.add(g.id); renderGenres();
+    showToast(`${files.length}枚の画像を1〜${files.length}問目に入れました（保存ボタンで保存）`, 3500);
+  }
   else if(t.dataset.qf==='img' && q){
     const files=[...t.files]; t.value='';
     for(const f of files){ try{ q.imgs.push(await compressImageFile(f)); }catch(err){ alert('画像を読み込めませんでした：'+f.name); } }
