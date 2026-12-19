@@ -570,7 +570,7 @@ function tickHostTimer(){
   if(Date.now()-lastBeat>1000){ lastBeat=Date.now(); saveState(); }
   const el=document.getElementById('host-timer');
   if(el){ el.innerHTML=`${Math.max(0,Math.ceil(ms/1000))}<span class="unit">秒</span>`; el.classList.toggle('zero', ms<=0); }
-  if(ms<=0 && beepedTimerId!==gs.timer.id){ beepedTimerId=gs.timer.id; if(ms>-3000) beep(); }
+  // 時間切れでも音は鳴らさない（会場の進行を司会が自分のタイミングで行うため）
   if(ms<=-1500 && gs.phase==='answer') closeAnswer();   // 通信の遅れを考えて少し待ってから締め切る
 }
 
@@ -886,6 +886,8 @@ function onSubClick(e){
     if(!sub || sub.phase!=='answer' || !sub.cur || subWaiting || timeIsUp()) return;
     const last=sub.cur.i>=sub.n-1;
     if(!confirm(last ? 'この問題をパスしますか？\n最後の問題なので、パスするとこのジャンルは終了です。' : 'この問題をパスしますか？\n（前の問題には戻れません）')) return;
+    // タップ操作の中でカーソルを入力欄に戻す（スマホは操作の中でないとキーボードが出ないため）
+    const inp=document.getElementById('ans-input'); if(inp && !last) inp.focus();
     if(sendHost({type:'pass', i:sub.cur.i, roundId:sub.roundId})) subWaiting=true;
   }
 }
@@ -893,19 +895,38 @@ function submitAnswer(){
   const inp=document.getElementById('ans-input'); if(!inp || inp.disabled || !sub || !sub.cur) return;
   if(subWaiting || timeIsUp()) return;
   const v=inp.value.trim();
-  if(!v){ inp.focus(); return; }
+  inp.focus();   // 送信ボタンを押してもカーソルを入力欄に残す
+  if(!v) return;
   if(sendHost({type:'answer', text:v, i:sub.cur.i, roundId:sub.roundId})){
     subWaiting=true;
     const j=document.getElementById('judge'); if(j){ j.className='judge'; j.textContent='判定中…'; }
   }
+}
+function qAreaHtml(s){
+  const c=s.cur;
+  return `<div class="p-qno">ジャンル「${esc(s.genre)}」<br><b>${c.i+1}</b> / ${s.n}問目${s.practice?'（例題）':''}</div>
+    ${c.text?`<div class="p-qtext">${esc(c.text)}</div>`:''}
+    ${c.imgs&&c.imgs.length?`<div class="q-imgs">${c.imgs.map(u=>`<img src="${u}">`).join('')}</div>`:''}`;
 }
 function renderSub(){
   const s=sub; if(!s) return;
   // 入力中の文字が消えないよう、画面の中身が変わる時だけ描き直す
   const viewKey=JSON.stringify([s.phase,s.roundId,s.label,s.genre,s.name,s.finished,s.cur&&s.cur.i,s.rank]);
   if(viewKey===lastViewKey){ tickSubTimer(); return; }
-  const sameQ = lastViewKey && JSON.parse(lastViewKey)[6]===(s.cur&&s.cur.i) && JSON.parse(lastViewKey)[1]===s.roundId;
+  const prev = lastViewKey ? JSON.parse(lastViewKey) : null;
+  const sameQ = prev && prev[6]===(s.cur&&s.cur.i) && prev[1]===s.roundId;
   lastViewKey=viewKey;
+  // 同じラウンドで次の問題に進んだだけなら、問題部分だけ差し替える。
+  // 入力欄はそのまま使うので、カーソルとキーボードが出たままになる（パス・正解の直後にすぐ打てる）
+  const oldArea=document.getElementById('q-area'), curInp=document.getElementById('ans-input');
+  if(s.phase==='answer' && !s.finished && s.cur && prev && prev[0]==='answer' && !prev[5] && prev[1]===s.roundId && oldArea && curInp){
+    oldArea.innerHTML=qAreaHtml(s);
+    curInp.value='';
+    const j=document.getElementById('judge'); if(j){ j.className='judge'; j.textContent=''; }
+    if(!curInp.disabled) curInp.focus();
+    tickSubTimer();
+    return;
+  }
   const app=document.getElementById('app');
   const head=`<div class="sub-head"><div>${esc(s.name)} さん</div><div>${s.label?esc(s.label):''}</div></div>`;
   let html='';
@@ -913,10 +934,7 @@ function renderSub(){
     if(s.finished){
       html=`<div class="p-center"><h2>🏁 全問終了！</h2><p style="font-size:18px">おつかれさまでした。<br>ホストの画面を見てください</p></div>`;
     } else {
-      const c=s.cur;
-      html=`<div class="p-qno">ジャンル「${esc(s.genre)}」<br><b>${c.i+1}</b> / ${s.n}問目${s.practice?'（例題）':''}</div>
-        ${c.text?`<div class="p-qtext">${esc(c.text)}</div>`:''}
-        ${c.imgs&&c.imgs.length?`<div class="q-imgs">${c.imgs.map(u=>`<img src="${u}">`).join('')}</div>`:''}
+      html=`<div id="q-area">${qAreaHtml(s)}</div>
         <div class="p-timer" id="sub-timer"></div>
         <div id="ans-area"><input type="text" id="ans-input" placeholder="答えを入力" autocomplete="off" autocapitalize="off" enterkeyhint="send" style="font-size:20px;padding:12px">
         <div class="sub-btns"><button class="primary send" data-sact="answer">送信</button><button class="ghost pass" data-sact="pass">パス ▶</button></div></div>
@@ -944,7 +962,7 @@ function renderSub(){
   const oldInp=document.getElementById('ans-input'), keep=sameQ&&oldInp?oldInp.value:'', hadFocus=oldInp && document.activeElement===oldInp;
   app.innerHTML=`<div class="page">${head}${html}</div>`;
   const inp=document.getElementById('ans-input');
-  if(inp){ inp.value=keep; if(hadFocus || (s.cur && s.cur.i>0)) inp.focus(); }
+  if(inp){ inp.value=keep; if(!inp.disabled) inp.focus(); }   // 解答画面が出たら（ジャンルの1問目も）自動で解答欄にカーソル
   tickSubTimer();
 }
 
